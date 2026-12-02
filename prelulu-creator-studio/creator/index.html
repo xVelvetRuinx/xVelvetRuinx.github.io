@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Creator Studio | Prelulu</title><style>
+:root{color-scheme:dark;--bg:#17131c;--panel:#251e2b;--border:#493948;--ink:#fff5f9;--muted:#cbb7c8;--rose:#ffb6cf;--mint:#a5e0cb}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--mint)}header strong,.brand{font:italic 32px Georgia;color:var(--rose)}h1,h2,p{margin:0 0 12px}h1{font:normal clamp(30px,5vw,49px) Georgia;letter-spacing:-.035em}h2{font-size:19px}small,.muted,label{color:var(--muted)}.wrap{display:grid;grid-template-columns:216px 1fr;min-height:100vh}aside{padding:26px 18px;background:#201923;border-right:1px solid var(--border)}nav{margin:32px 0;display:grid;gap:5px}nav button,.minor{background:transparent;color:var(--muted);border:1px solid transparent;text-align:left;padding:9px 14px;border-radius:8px}nav button[aria-current=true],nav button:hover,.minor:hover{background:#392a38;color:var(--ink)}main{padding:clamp(18px,4vw,54px);max-width:1450px;min-width:0}.bar,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.bar{margin-bottom:25px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:22px 0}.card,article,dialog,.login{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:19px}.card b{display:block;color:var(--rose);font-size:27px}.list{display:grid;gap:10px}.pill{font-size:12px;color:var(--mint);border:1px solid #456253;padding:3px 9px;border-radius:14px}.primary{border:0;border-radius:9px;padding:10px 17px;background:var(--rose);color:#321623;font-weight:650}.minor{border-color:var(--border)}.login{max-width:460px;margin:12vh auto}.login h1{font-size:35px;margin-top:24px}input,select,textarea{width:100%;background:#19151e;color:var(--ink);padding:9px;border:1px solid #625063;border-radius:6px}input[type=checkbox]{width:auto}label{display:grid;gap:4px;margin-bottom:12px}dialog{width:min(510px,94vw);max-height:88vh;color:var(--ink)}dialog::backdrop{background:#100d15bb}a{color:var(--rose)}.error{color:#ffc2ba}.notice{padding:10px;background:#402b39;color:#ffe5ef}.rowtitle{font-weight:bold}#msg{white-space:pre-wrap;overflow-wrap:anywhere}.refresh{float:right}.staff{border-left:2px solid var(--rose);padding-left:12px;margin-top:12px}footer{margin:22px 0;color:var(--muted)}@media(max-width:750px){.wrap{display:block}aside{padding:10px 16px}nav{display:flex;overflow:auto;margin:10px 0}nav button{white-space:nowrap}aside small{display:none}.login{margin:8vh 16px}}
+</style></head><body><div id="root"><main><h1>Prelulu Creator Studio</h1><p>Opening the pilot preview…</p><noscript>Open this page in Safari or another browser with JavaScript enabled to explore the workspaces.</noscript></main></div><dialog id="pop"><div id="dialogbody"></div></dialog><script>
+const DEMO=true;
+const root=document.querySelector('#root'),pop=document.querySelector('#pop'),dbody=document.querySelector('#dialogbody');
+let state,token='',tab='Overview',scope='',query='';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>Number(v).toLocaleString('en-US',{style:'currency',currency:'USD'});
+const rpc=(name,...args)=>new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...args));
+function message(title,body){dbody.innerHTML='<h2>'+esc(title)+'</h2><p id="msg">'+esc(body)+'</p><button class="minor" onclick="pop.close()">Close</button>';if(!pop.open)pop.showModal();}
+function login(){root.innerHTML='<main class="login"><header><strong>prelulu</strong></header><h1>Creator Studio</h1><p>Your private pilot workspace.</p><form id="auth"><label>Access key<input id="key" type="password" autocomplete="off" required></label><button class="primary">Open workspace</button></form><p class="error" id="err" role="alert"></p></main>';document.querySelector('#auth').onsubmit=async e=>{e.preventDefault();try{token=await rpc('signIn',document.querySelector('#key').value);await reload();}catch(x){document.querySelector('#err').textContent=x.message;}};}
+async function reload(){if(!DEMO)state=await rpc('dashboard',token);draw();}
+const labels={Character:'Characters',Referral:'Creator referrals',Reader:'Reader activity',Migration:'Migration',Reward:'Rewards',Event:'Events',Report:'Weekly notes'};
+function go(t){tab=t;query='';draw();}
+function draw(){
+ const a=state.admin, tabs=['Overview',...(a?['Creators']:[]),...Object.keys(labels).filter(k=>a||!['Event','Report'].includes(k))];
+ const profile=state.profiles.find(p=>p.id===(a?scope:state.id));
+ const entries=state.entries.filter(e=>!scope||e.creator===scope);
+ const rewards=entries.filter(e=>e.type==='Reward');
+ const sum=k=>rewards.reduce((n,r)=>n+Number(r[k]||0),0);
+ const verified=entries.filter(e=>e.type==='Reader'&&['Verified','Returned'].includes(e.status)).length;
+ const referrals=entries.filter(e=>e.type==='Referral'&&e.status==='Qualified').length;
+ const cards=[[a?'Creators':'My referral code',a?(scope?1:state.profiles.length):profile?.inviteCode],['Approved characters',entries.filter(e=>e.type==='Character'&&e.status==='Approved').length],['Cash outstanding',money(sum('cash')-sum('paid'))],['Filming credits due',sum('credits')-sum('issued')],['Qualified creator referrals',referrals],['Verified readers',verified]];
+ root.innerHTML=(DEMO?'<div class="notice">Creator preview · fictional account · edits reset on refresh</div>':'')+'<div class="wrap"><aside><div class="brand">prelulu</div><small>Creator Studio</small><nav>'+tabs.map(t=>'<button aria-current="'+(t===tab)+'" data-tab="'+t+'">'+esc(labels[t]||t)+'</button>').join('')+'</nav><small>'+esc(a?'Pilot operator':profile?.handle)+'</small></aside><main><div class="bar"><span>'+esc(a?'Operator workspace':'Creator workspace')+'</span><div>'+(!DEMO?'<button class="minor" id="refresh">Refresh</button> <button class="minor" id="out">Sign out</button>':'')+'</div></div><h1>'+esc(tab==='Overview'?(a?'Pilot overview':'My creator studio'):(labels[tab]||tab))+'</h1>'+(!a?'<p class="muted">'+esc(profile?.handle)+' · '+esc(profile?.stage)+' · Migration slot '+esc(profile?.slot||'unreserved')+'</p>':'')+(a?'<label>Creator view filter<select id="scope"><option value="">All creators</option>'+state.profiles.map(p=>'<option value="'+esc(p.id)+'" '+(scope===p.id?'selected':'')+'>'+esc(p.handle)+'</option>').join('')+'</select></label>':'')+'<div id="content"></div></main></div>';
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+ if(a)document.querySelector('#scope').onchange=e=>{scope=e.target.value;draw();};
+ if(!DEMO){document.querySelector('#refresh').onclick=()=>reload().catch(x=>message('Refresh',x.message));document.querySelector('#out').onclick=async()=>{try{await rpc('signOut',token);}finally{token='';scope='';tab='Overview';state=null;login();}};}
+ const content=document.querySelector('#content');
+ const card=(l,v)=>'<div class="card"><small>'+esc(l)+'</small><b>'+esc(v)+'</b></div>';
+ if(tab==='Overview')content.innerHTML='<div class="grid">'+cards.map(([l,v])=>card(l,v)).join('')+'</div><h2>Recent updates</h2>';
+ if(tab==='Reader'&&(!a||scope))content.innerHTML='<div class="card"><h2>Reader milestones</h2><p>'+verified+' verified · Proposed credit-pack milestones at 3 and 10 readers.</p><progress max="10" value="'+Math.min(10,verified)+'"></progress></div>';
+ if(tab==='Reward')content.innerHTML='<div class="grid">'+[['Cash approved',money(sum('cash'))],['Cash paid',money(sum('paid'))],['Credits approved',sum('credits')],['Credits issued',sum('issued')]].map(([l,v])=>card(l,v)).join('')+'</div>';
+ if(tab!=='Overview'&&(a||tab==='Character'))content.insertAdjacentHTML('beforeend','<p><button class="primary" id="add">'+(tab==='Creators'?'Add creator':tab==='Character'?'Submit character':'Add record')+'</button></p>');
+ const list=document.createElement('div');list.className='list';content.append(list);
+ if(tab==='Creators'){
+ const people=state.profiles.filter(p=>!scope||scope===p.id);for(const p of people){const el=document.createElement('article');el.innerHTML='<div class="actions"><span class="rowtitle">'+esc(p.handle)+'</span><button class="minor">Manage</button></div><p>'+esc(p.stage)+' · '+esc(p.inviteCode)+'</p><small>'+esc(p.disabled==='yes'?'Access disabled':'Access active')+'</small>';el.querySelector('button').onclick=()=>form(p);list.append(el);}
+ }else{
+ let items=entries.filter(e=>tab==='Overview'||e.type===tab).sort((x,y)=>y.updated.localeCompare(x.updated));if(tab==='Overview')items=items.slice(0,6);
+ for(const e of items){const el=document.createElement('article');const owner=state.profiles.find(p=>p.id===e.creator)?.handle||'Pilot';
+ el.innerHTML='<div class="actions"><span class="rowtitle">'+esc(e.title)+'</span><span class="pill">'+esc(e.status)+'</span></div><small>'+esc(owner)+' · '+esc(labels[e.type])+' · '+esc(e.updated.slice(0,10))+'</small><p>'+esc(e.message)+'</p>'+(e.type==='Reward'?'<p>'+esc(money(e.paid))+' paid of '+esc(money(e.cash))+' · '+esc(e.issued)+' of '+esc(e.credits)+' credits issued</p>':'')+(e.link&&/^https:\/\//i.test(e.link)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(e.link)+'">Open link</a> ':'')+(a&&e.staffNote?'<p class="staff">Staff note · '+esc(e.staffNote)+'</p>':'')+(a?'<button class="minor">Edit</button>':'');
+ if(a)el.querySelector('button').onclick=()=>form(e);list.append(el);}
+ }
+ if(!list.children.length)list.innerHTML='<article>No records yet.</article>';
+ const add=document.querySelector('#add');if(add)add.onclick=()=>form();
+}
+function field(k,label,v='',options=null,type='text'){
+ return '<label>'+esc(label)+(options?'<select name="'+k+'">'+options.map(o=>{const [key,text]=Array.isArray(o)?o:[o,o];return '<option value="'+esc(key)+'" '+(String(v)===String(key)?'selected':'')+'>'+esc(text)+'</option>';}).join('')+'</select>':type==='textarea'?'<textarea name="'+k+'">'+esc(v)+'</textarea>':'<input type="'+type+'" '+(type==='number'?'min="0" step="any" ':'')+'name="'+k+'" value="'+esc(v)+'">')+'</label>';
+}
+function form(obj={}){
+ const person=tab==='Creators',a=state.admin,type=obj.type||tab;let f='';
+ if(person){f=field('handle','Creator handle',obj.handle)+field('stage','Onboarding stage',obj.stage,['Invited','Applied','Onboarding','Approved','Inactive'])+field('invitedBy','Direct inviter code',obj.invitedBy)+field('slot','Migration slot (1–10)',obj.slot)+field('staffNote','Private staff note',obj.staffNote,null,'textarea')+field('disabled','Disable access',obj.disabled||'no',['no','yes'])+(obj.id?'<label><span><input type="checkbox" name="rotate"> Replace this creator’s access key</span></label>':'');}
+ else{
+ if(a&&!['Event','Report'].includes(type)&&!obj.id)f+=field('creator','Creator',scope,state.profiles.map(p=>[p.id,p.handle]));
+ f+=field('title',type==='Character'?'Character name':'Record title',obj.title)+field('link',type==='Character'?'Public character URL':'Related link (optional)',obj.link,null,'url');
+ if(a)f+=field('status','Status',obj.status,state.types[type]);
+ if(type==='Reward')f+=field('rewardKey','Unique qualifying event key',obj.rewardKey);
+ if(type==='Reward')for(const [k,label] of [['cash','Cash approved (USD)'],['paid','Cash paid (USD)'],['credits','Filming credits approved'],['issued','Filming credits issued']])f+=field(k,label,obj[k]||0,null,'number');
+ f+=field('message',['Report','Event'].includes(type)?'Staff update':'Creator-visible update',obj.message,null,'textarea');if(a)f+=field('staffNote','Private staff note',obj.staffNote,null,'textarea');
+ }
+ dbody.innerHTML='<h2>'+esc(person?'Creator profile':labels[type])+'</h2><form id="edit">'+f+'<div class="actions"><button class="primary">Save</button><button type="button" class="minor" onclick="pop.close()">Cancel</button></div><p id="formerror" class="error" role="alert"></p></form>';pop.showModal();
+ document.querySelector('#edit').onsubmit=async ev=>{ev.preventDefault();const b=ev.currentTarget.querySelector('button');b.disabled=true;try{
+ if(DEMO){
+ const data=Object.fromEntries(new FormData(ev.currentTarget));
+ if(person&&!data.handle.trim()||!person&&!data.title.trim())throw Error('Enter a name before saving.');
+ if(!person&&type==='Character'&&!/^https:\/\//i.test(data.link))throw Error('Enter an HTTPS character link.');
+ if(person){const profile={...obj,...data,id:obj.id||crypto.randomUUID(),inviteCode:obj.inviteCode||'PL-'+crypto.randomUUID().slice(0,8).toUpperCase()};demoProfiles=demoProfiles.filter(x=>x.id!==profile.id).concat(profile);}
+ else{const amounts=['cash','paid','credits','issued'].map(k=>Number(data[k]||0));if(amounts[1]>amounts[0]||amounts[3]>amounts[2])throw Error('Issued amounts exceed the approved reward.');
+ const record={...obj,...data,type,id:obj.id||crypto.randomUUID(),creator:obj.creator||data.creator||(a?'':state.id),updated:new Date().toISOString(),status:a?data.status:'Submitted'};if(type==='Reward')record.status=amounts[1]===amounts[0]&&amounts[3]===amounts[2]?'Settled':amounts[1]||amounts[3]?'Partially settled':'Approved';demoEntries=demoEntries.filter(x=>x.id!==record.id).concat(record);}
+ pop.close();demoStart(a,true);return;}
+ const d=Object.fromEntries(new FormData(ev.currentTarget));d.id=obj.id||'';d.version=obj.updated||'';d.type=type;d.rotate=d.rotate==='on';
+ const result=await rpc(person?'changeProfile':'changeEntry',token,d);pop.close();await reload();if(person&&result)message('Private creator access key','Give this key only to the intended creator through a private channel.\n\n'+result);
+ }catch(x){document.querySelector('#formerror').textContent=x.message;}finally{b.disabled=false;}};
+}
+let demoProfiles,demoEntries;
+function demoStart(_role,keep=false){const admin=false;
+ const profiles=demoProfiles??=[{id:'one',handle:'Juniper Vale',stage:'Approved',inviteCode:'PL-JUNIPER',slot:'2'}];
+ const sample=(creator,type,title,status,message,extras={})=>({creator,type,title,status,message,id:type+'-'+creator+'-'+title,updated:'2026-12-08T12:00:00Z',cash:0,paid:0,credits:0,issued:0,...extras});
+ const entries=demoEntries??=[sample('one','Character','The Midnight Archivist','Approved','Your opening and call tests passed.'),sample('one','Reward','First approved character','Approved','Founding offer approved.',{cash:30}),sample('one','Migration','December reservation','Reserved','Slot 2 reserved. Submit two additional characters by December 31.'),sample('one','Referral','Creator invitation 01','Qualified','First public character approved.'),sample('one','Reader','Reader invitation 01','Verified','First chat confirmed.')];
+ const types={Character:['Submitted','Approved'],Referral:['Pending','Qualified'],Reader:['Pending','Verified'],Migration:['Reserved','Approved'],Reward:['Approved','Settled'],Event:['Scheduled','Completed'],Report:['Draft','Final']};
+ state={admin,id:admin?'operator':'one',profiles:admin?profiles:profiles.filter(p=>p.id==='one'),entries:admin?entries:entries.filter(x=>x.creator==='one'),types};if(!keep){tab='Overview';scope='';}draw();
+}
+demoStart(false);
+
+
+</script></body></html>
